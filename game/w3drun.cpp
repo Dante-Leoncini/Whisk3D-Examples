@@ -4,6 +4,7 @@
 //  todo el editor).
 // ============================================================================
 #include "w3drun.h"
+#include "RuntimeFrameNew.h"
 #include "objects/Objects.h"
 #include "objects/UI.h"
 #include "objects/Text2D.h"
@@ -266,20 +267,18 @@ static void RuntimeInitScene(UI* u, bool restart) { RuntimeInitSubtree((Object*)
 // lo creado en este frame queda anotado (por serial) y el recorrido de los update() lo saltea hasta el final
 // del frame. Sin esto, lo instanciado al final del arbol corria su update() en el mismo frame en que nacio
 // y cada objeto creado jugando contaba un update() mas en el juego compilado que en el Play.
-struct NewRuntime { Object* o; unsigned serial; };
-static std::vector<NewRuntime> gFrameNew;
+static RuntimeFrameNew gFrameNew;
 static void RuntimeNewObject(Object* root) {
     if (!root) return;
-    NewRuntime n; n.o = root; n.serial = root->serial;
-    gFrameNew.push_back(n);
+    const NewRuntime n = { root, root->serial };
+    gFrameNew.add(n);
     W3dRigidEnsure(root);
     RuntimeInitSubtree(root, false);
     W3dRigidEnsure(root);   // (lo que esos start() importaron: Asegurar es idempotente)
 }
 static bool RuntimeSpawnedThisFrame(const Object* o) {
-    for (size_t i = 0; i < gFrameNew.size(); i++)
-        if (gFrameNew[i].o == o && gFrameNew[i].serial == o->serial) return true;
-    return false;
+    const NewRuntime n = { o, o->serial };
+    return gFrameNew.contains(n);
 }
 
 // LOS OBJETOS 3D de la escena (todo lo que cuelga de la raiz y NO es una UI): sus
